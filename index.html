@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d18">
+<title>ALTKRAZYH EAX — Mobile Voice Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#111a2b;--line:#26344b;--muted:#91a0b8;--blue:#3478f6}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172746 0,#090d18 55%);color:#f2f5fb;font:16px system-ui,-apple-system,sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:680px;margin:auto;padding:24px 0 40px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.brand{font-weight:850;letter-spacing:2px;font-size:21px}.sub,.muted{color:var(--muted);font-size:12px}.pill{border:1px solid var(--line);padding:8px 11px;border-radius:30px;font-size:12px}
+.panel{background:linear-gradient(145deg,#121e33,#0f1727);border:1px solid var(--line);border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 12px 30px #0003}
+h2{font-size:15px;margin:0 0 14px}button,select{font:inherit;color:#f2f5fb;background:#17243a;border:1px solid #344765;border-radius:12px;padding:12px;width:100%}button.primary{background:var(--blue);border-color:var(--blue);font-weight:700;margin-top:12px}button:disabled{opacity:.4}.metric{font-size:22px;font-weight:750;text-align:center;margin:8px}label{font-size:13px}.control{margin:15px 0}.row{display:flex;justify-content:space-between;gap:12px;align-items:center}.value{color:#9dbdff;font-size:12px}input[type=range]{width:100%;accent-color:#4c8cff;margin-top:10px}input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}.hint{font-size:12px;color:var(--muted);line-height:1.55}.footer{text-align:center;color:var(--muted);font-size:11px;margin-top:22px}
+</style>
+</head>
+<body><main>
+<header class="top"><div><div class="brand">ALTKRAZYH EAX</div><div class="sub">MOBILE WEB AUDIO · VOICE STUDIO</div></div><div class="pill" id="status">● MIC OFF</div></header>
+<section class="panel">
+<h2>MICROPHONE CONTROL</h2><div class="metric" id="micstate">Microphone Inactive</div>
+<button class="primary" id="start">🎤 Start Microphone</button><button id="stop" disabled style="margin-top:9px">Stop Microphone</button>
+<p class="hint" id="notice">Tap Start Microphone and allow access. Use headphones for monitoring.</p>
+</section>
+<section class="panel"><h2>AUDIO CONTROLS</h2>
+<div class="control"><div class="row"><label for="vol">Microphone Volume</label><span class="value" id="volval">100%</span></div><input id="vol" type="range" min="0" max="200" value="100"></div>
+<div class="control"><div class="row"><label for="fx">Effects Amount</label><span class="value" id="fxval">35%</span></div><input id="fx" type="range" min="0" max="100" value="35"></div>
+<div class="control"><div class="row"><label for="echo">Echo Amount</label><span class="value" id="echoval">0%</span></div><input id="echo" type="range" min="0" max="80" value="0"></div>
+</section>
+<section class="panel"><h2>VOICE MASK</h2><select id="mask"><option value="normal">Normal Voice</option><option value="deep">Deep Voice (EQ approximation)</option><option value="bright">Bright Voice</option><option value="radio">Radio Voice</option><option value="monster">Monster (EQ approximation)</option></select>
+<h2 style="margin-top:18px">ACTIVE ENVIRONMENT</h2><select id="room"><option value="0">Normal Room</option><option value="1">Haunted Cavern</option><option value="2">Large Hall</option><option value="3">Small Room</option></select>
+<h2 style="margin-top:18px">EQUALIZER</h2><select id="eq"><option value="normal">Normal</option><option value="bass">Bass Boost</option><option value="treble">Treble Boost</option><option value="clear">Clear Voice</option></select>
+</section>
+<section class="panel"><h2>DSP ENGINE</h2>
+<div class="row"><label for="enablefx">Enable Audio Effects</label><input id="enablefx" type="checkbox" checked></div>
+<div class="row" style="margin-top:14px"><label for="monitor">Microphone Monitoring (headphones recommended)</label><input id="monitor" type="checkbox"></div>
+<button id="reset" style="margin-top:16px">Reset DSP Settings</button>
+<p class="hint">Important: this page processes microphone audio locally in your browser. Monitoring is off by default to prevent feedback. Voice masks here are EQ-based approximations, not professional pitch shifting. Browser and iPhone audio policies may limit live processing.</p>
+</section>
+<div class="footer">ALTKRAZYH EAX · MOBILE WEB AUDIO</div>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let ctx=null,stream=null,source=null,gain=null,low=null,high=null,delay=null,feedback=null,wet=null,output=null;
+function setStatus(on,msg){$('status').textContent=on?'● MIC ACTIVE':'● MIC OFF';$('micstate').textContent=on?'Microphone Active':'Microphone Inactive';$('start').disabled=on;$('stop').disabled=!on;$('notice').textContent=msg}
+function update(){
+ if(!ctx)return;
+ const now=ctx.currentTime,fx=+$('fx').value/100,echo=+$('echo').value/100;
+ gain.gain.setTargetAtTime(+$('vol').value/100,now,.03);
+ wet.gain.setTargetAtTime($('enablefx').checked?fx*.55:0,now,.04);
+ const room=+$('room').value;
+ delay.delayTime.setTargetAtTime(room===1?.42:room===2?.28:room===3?.09:.12,now,.08);
+ feedback.gain.setTargetAtTime($('enablefx').checked?(room===1?.48:room===2?.32:room===3?.12:echo*.48):0,now,.08);
+ let l=0,h=0;const mask=$('mask').value,eq=$('eq').value;
+ if(mask==='deep'){l=7;h=-9} if(mask==='bright'){l=-4;h=8} if(mask==='radio'){l=9;h=5} if(mask==='monster'){l=10;h=-5}
+ if(eq==='bass')l+=9;if(eq==='treble')h+=9;if(eq==='clear'){l-=3;h+=5}
+ low.gain.setTargetAtTime(l,now,.05);high.gain.setTargetAtTime(h,now,.05);
+ $('volval').textContent=$('vol').value+'%';$('fxval').textContent=$('fx').value+'%';$('echoval').textContent=$('echo').value+'%';
+}
+async function start(){
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone access requires HTTPS and a supported browser. Open this site in Safari.');
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio is not supported in this browser.');
+  ctx=new AC();await ctx.resume();source=ctx.createMediaStreamSource(stream);
+  gain=ctx.createGain();low=ctx.createBiquadFilter();low.type='lowshelf';low.frequency.value=180;
+  high=ctx.createBiquadFilter();high.type='highshelf';high.frequency.value=3000;
+  delay=ctx.createDelay(1);feedback=ctx.createGain();wet=ctx.createGain();output=ctx.createGain();output.gain.value=0;
+  source.connect(gain);gain.connect(low);low.connect(high);high.connect(output);high.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(wet);wet.connect(output);output.connect(ctx.destination);
+  $('monitor').checked=false;$('monitor').onchange=()=>output?.gain.setTargetAtTime($('monitor').checked?1:0,ctx.currentTime,.04);
+  update();setStatus(true,'Microphone is active. Monitoring is optional; use headphones to avoid feedback.');
+ }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;setStatus(false,e.message||'Could not start microphone. Check Safari permissions.')}
+}
+function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close();stream=null;ctx=null;output=null;$('monitor').checked=false;setStatus(false,'Microphone stopped.')}
+$('start').addEventListener('click',start);$('stop').addEventListener('click',stop);
+['vol','fx','echo','mask','room','eq','enablefx'].forEach(id=>$(id).addEventListener('input',update));
+$('reset').addEventListener('click',()=>{$('vol').value=100;$('fx').value=35;$('echo').value=0;$('mask').value='normal';$('room').value='0';$('eq').value='normal';$('enablefx').checked=true;update()});
+setStatus(false,'Tap Start Microphone and allow access. Use headphones for monitoring.');
+window.addEventListener('pagehide',stop);
+})();
+</script></body></html>
